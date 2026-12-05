@@ -29,23 +29,18 @@ kubectl get nodes          # STATUS should be Ready
 ```
 
 ## 3. Build the images inside Minikube
-The repo has no Dockerfiles, so create one per service and build against Minikube's Docker daemon
-(the manifests use `imagePullPolicy: Never`, so no registry is needed).
+Dockerfiles are in `dockerfiles/`. Point Docker at Minikube's daemon, then build each image from the
+cloned repo's service folder (the manifests use `imagePullPolicy: Never`, so no registry is needed).
+Set `SRC` to the cloned `Microservices` folder and run from the submission folder:
 ```bash
-eval $(minikube docker-env)          # Linux/macOS. PowerShell: & minikube -p minikube docker-env --shell powershell | Invoke-Expression
+eval $(minikube docker-env)          # PowerShell: & minikube -p minikube docker-env --shell powershell | Invoke-Expression
+SRC=/path/to/Microservices-Task/Microservices
 
-for s in user-service product-service order-service gateway-service; do
-cat > $s/Dockerfile <<'DOCKER'
-FROM node:18-alpine
-WORKDIR /app
-COPY package.json ./
-RUN npm install --omit=dev
-COPY app.js ./
-CMD ["node", "app.js"]
-DOCKER
-docker build -t $s:1.0 $s/
-done
-docker images | grep -E "service"
+docker build -t user-service:1.0    -f dockerfiles/user-service.Dockerfile    $SRC/user-service
+docker build -t product-service:1.0 -f dockerfiles/product-service.Dockerfile $SRC/product-service
+docker build -t order-service:1.0   -f dockerfiles/order-service.Dockerfile   $SRC/order-service
+docker build -t gateway-service:1.0 -f dockerfiles/gateway-service.Dockerfile $SRC/gateway-service
+docker images | grep service
 ```
 
 ## 4. Deploy
@@ -88,25 +83,6 @@ Service discovery check:
 kubectl get endpoints                    # every service lists pod IPs
 ```
 
-## 6. Bonus: Ingress
-```bash
-minikube addons enable ingress
-kubectl get pods -n ingress-nginx        # wait for controller Running
-kubectl apply -f ingress/ingress.yaml
-kubectl get ingress
-```
-Map the host name. With the Docker driver run `minikube tunnel` in a separate terminal and use `127.0.0.1`;
-otherwise use `minikube ip`.
-```bash
-echo "127.0.0.1 microservices.local" | sudo tee -a /etc/hosts     # or: $(minikube ip)
-curl http://microservices.local/api/users      # -> user-service
-curl http://microservices.local/api/products   # -> product-service
-curl http://microservices.local/api/orders     # -> order-service
-curl http://microservices.local/health         # -> gateway-service (via "/")
-```
-The backends serve `/users`, `/products`, `/orders` without an `/api` prefix, so the ingress uses
-`rewrite-target` with regex paths to strip `/api`. This needs two Ingress objects (the rewrite annotation is per-Ingress).
-
 ## Troubleshooting
 | Symptom | Fix |
 |---|---|
@@ -116,12 +92,11 @@ The backends serve `/users`, `/products`, `/orders` without an `/api` prefix, so
 | Gateway returns `{"error":"Error fetching users"}` | Backend Service missing or renamed. `kubectl get svc` and `kubectl get endpoints`; names must be exactly `user-service`, `product-service`, `order-service`. |
 | Gateway can't resolve names | Everything must be in the same namespace (default). |
 | Port-forward refuses connection | Previous forward still running: `pkill -f port-forward`. |
-| Ingress 404 / no address | Controller not ready (`kubectl get pods -n ingress-nginx`); missing hosts entry; `minikube tunnel` not running (Docker driver). |
 | Pods Pending | Not enough resources: start with more `--memory`/`--cpus`. |
 
 ## Cleanup
 ```bash
-kubectl delete -f ingress/ -f deployments/ -f services/
+kubectl delete -f deployments/ -f services/
 minikube stop
 ```
 
