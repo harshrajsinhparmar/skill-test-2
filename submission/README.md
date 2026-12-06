@@ -29,11 +29,11 @@ kubectl get nodes          # STATUS should be Ready
 ```
 
 ## 3. Build the images inside Minikube
-Dockerfiles are in `dockerfiles/`. Point Docker at Minikube's daemon, then build each image from the
-cloned repo's service folder (the manifests use `imagePullPolicy: Never`, so no registry is needed).
+Dockerfiles are in `dockerfiles/`. Point Docker at Minikube's daemon, then build each image from the cloned repo's service folder (the manifests use `imagePullPolicy: Never`, so no registry is needed).
 Set `SRC` to the cloned `Microservices` folder and run from the submission folder:
 ```bash
-eval $(minikube docker-env)          # PowerShell: & minikube -p minikube docker-env --shell powershell | Invoke-Expression
+eval $(minikube docker-env)        
+  # PowerShell: & minikube -p minikube docker-env --shell powershell | Invoke-Expression
 SRC=/path/to/Microservices-Task/Microservices
 
 docker build -t user-service:1.0    -f dockerfiles/user-service.Dockerfile    $SRC/user-service
